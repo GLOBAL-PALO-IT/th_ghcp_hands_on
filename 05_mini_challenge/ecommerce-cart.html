@@ -282,7 +282,7 @@
       messageElement.textContent = message;
     }
 
-    function addToCart(product) {
+    function addOrMergeCart(product) {
       const existingItem = cart.find((item) => item.id === product.id);
 
       if (existingItem) {
@@ -313,8 +313,7 @@
         return;
       }
 
-      if (quantity <= 0) {
-        removeFromCart(productId);
+      if (!Number.isInteger(quantity) || quantity < 1) {
         return;
       }
 
@@ -345,11 +344,11 @@
         return;
       }
 
-      const isDuplicateProduct = addToCart(product);
+      const wasMerged = addOrMergeCart(product);
       productForm.reset();
       document.getElementById('product-quantity').value = '1';
       setMessage(
-        isDuplicateProduct
+        wasMerged
           ? `เพิ่มจำนวนสินค้า ${product.id} ในตะกร้าแล้ว`
           : `เพิ่มสินค้า ${product.name} ลงตะกร้าแล้ว`
       );
