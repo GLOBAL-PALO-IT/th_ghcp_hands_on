@@ -10,8 +10,8 @@
 
 ```
 Create a Thailand News & Weather Dashboard web application with the following requirements:
-- Real-time weather data for major Thai cities (Bangkok, Chiang Mai, Phuket, etc.) using OpenWeatherMap API
-- Latest Thailand news headlines using GNews API or RSS feed parsing
+- Real-time weather data for major Thai cities (Bangkok, Chiang Mai, Phuket, etc.) using Open-Meteo API (no API key required)
+- Latest Thailand news headlines using RSS2JSON with Thai RSS feeds (Thai PBS, Sanook, Matichon)
 - Auto-refresh every 10 minutes
 - Responsive design that works on mobile and desktop
 - Thai and English language support
