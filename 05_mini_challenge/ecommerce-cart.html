@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>E-Commerce Cart</title>
+  <style>
+    :root {
+      font-family: Arial, sans-serif;
+      color: #1f2937;
+      background: #f3f4f6;
+    }
+
+    body {
+      margin: 0;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      display: grid;
+      gap: 24px;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+    }
+
+    h1, h2 {
+      margin-top: 0;
+    }
+
+    form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    input {
+      padding: 10px 12px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .primary-button {
+      background: #2563eb;
+      color: #ffffff;
+    }
+
+    .danger-button {
+      background: #dc2626;
+      color: #ffffff;
+    }
+
+    .quantity-input {
+      width: 80px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 12px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      vertical-align: middle;
+    }
+
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+
+    .final-total {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: #6b7280;
+      padding: 24px 0;
+    }
+
+    .order-summary {
+      background: #eff6ff;
+      border-radius: 8px;
+      padding: 16px;
+      line-height: 1.7;
+      white-space: pre-line;
+    }
+
+    .message {
+      min-height: 20px;
+      color: #047857;
+      font-weight: 600;
+    }
+
+    @media (max-width: 640px) {
+      body {
+        padding: 16px;
+      }
+
+      th:nth-child(2),
+      td:nth-child(2) {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <section class="card">
+      <h1>ระบบตะกร้าสินค้า</h1>
+      <p>เพิ่มสินค้า ลบสินค้า อัปเดตจำนวน และดูสรุปคำสั่งซื้อได้ในหน้าเดียว</p>
+      <form id="product-form">
+        <label>
+          รหัสสินค้า
+          <input id="product-id" name="id" type="text" required>
+        </label>
+        <label>
+          ชื่อสินค้า
+          <input id="product-name" name="name" type="text" required>
+        </label>
+        <label>
+          ราคา
+          <input id="product-price" name="price" type="number" min="0" step="0.01" required>
+        </label>
+        <label>
+          จำนวน
+          <input id="product-quantity" name="quantity" type="number" min="1" step="1" required value="1">
+        </label>
+        <button class="primary-button" type="submit">เพิ่มสินค้าลงตะกร้า</button>
+      </form>
+      <p id="message" class="message" aria-live="polite"></p>
+    </section>
+
+    <section class="card">
+      <h2>รายการสินค้าในตะกร้า</h2>
+      <div id="cart-content"></div>
+    </section>
+
+    <section class="card">
+      <h2>สรุปคำสั่งซื้อ</h2>
+      <div class="summary-row"><span>ราคารวม</span><strong id="subtotal">0.00 บาท</strong></div>
+      <div class="summary-row"><span>ส่วนลด</span><strong id="discount">0.00 บาท</strong></div>
+      <div class="summary-row final-total"><span>ยอดชำระสุทธิ</span><strong id="total">0.00 บาท</strong></div>
+      <div id="order-summary" class="order-summary">ยังไม่มีสินค้าในตะกร้า</div>
+    </section>
+  </div>
+
+  <script>
+    const cart = [];
+    const productForm = document.getElementById('product-form');
+    const cartContent = document.getElementById('cart-content');
+    const subtotalElement = document.getElementById('subtotal');
+    const discountElement = document.getElementById('discount');
+    const totalElement = document.getElementById('total');
+    const orderSummaryElement = document.getElementById('order-summary');
+    const messageElement = document.getElementById('message');
+
+    function formatCurrency(amount) {
+      return `${amount.toFixed(2)} บาท`;
+    }
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;');
+    }
+
+    function calculateSubtotal() {
+      return cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    }
+
+    function calculateDiscount(subtotal) {
+      return subtotal > 1000 ? subtotal * 0.1 : 0;
+    }
+
+    function renderSummary() {
+      const subtotal = calculateSubtotal();
+      const discount = calculateDiscount(subtotal);
+      const total = subtotal - discount;
+
+      subtotalElement.textContent = formatCurrency(subtotal);
+      discountElement.textContent = formatCurrency(discount);
+      totalElement.textContent = formatCurrency(total);
+
+      if (cart.length === 0) {
+        orderSummaryElement.textContent = 'ยังไม่มีสินค้าในตะกร้า';
+        return;
+      }
+
+      const summaryLines = cart.map((item) => {
+        const itemTotal = item.price * item.quantity;
+        return `- ${item.name} (${item.id}) จำนวน ${item.quantity} ชิ้น = ${formatCurrency(itemTotal)}`;
+      });
+
+      summaryLines.push(`ราคารวม: ${formatCurrency(subtotal)}`);
+      summaryLines.push(`ส่วนลด: ${formatCurrency(discount)}`);
+      summaryLines.push(`ยอดชำระสุทธิ: ${formatCurrency(total)}`);
+
+      orderSummaryElement.textContent = summaryLines.join('\n');
+    }
+
+    function renderCart() {
+      if (cart.length === 0) {
+        cartContent.innerHTML = '<div class="empty-state">ยังไม่มีสินค้าในตะกร้า</div>';
+        renderSummary();
+        return;
+      }
+
+      const rows = cart.map((item) => `
+        <tr>
+          <td>${escapeHtml(item.id)}</td>
+          <td>${escapeHtml(item.name)}</td>
+          <td>${formatCurrency(item.price)}</td>
+          <td>
+            <input
+              class="quantity-input"
+              type="number"
+              min="1"
+              step="1"
+              value="${item.quantity}"
+              data-id="${escapeHtml(item.id)}"
+            >
+          </td>
+          <td>${formatCurrency(item.price * item.quantity)}</td>
+          <td><button class="danger-button" type="button" data-remove-id="${escapeHtml(item.id)}">ลบ</button></td>
+        </tr>
+      `).join('');
+
+      cartContent.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>รหัสสินค้า</th>
+              <th>ชื่อสินค้า</th>
+              <th>ราคา/ชิ้น</th>
+              <th>จำนวน</th>
+              <th>รวม</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      `;
+
+      renderSummary();
+    }
+
+    function setMessage(message) {
+      messageElement.textContent = message;
+    }
+
+    function addOrMergeCart(product) {
+      const existingItem = cart.find((item) => item.id === product.id);
+
+      if (existingItem) {
+        existingItem.quantity += product.quantity;
+        renderCart();
+        return true;
+      } else {
+        cart.push(product);
+      }
+
+      renderCart();
+      return false;
+    }
+
+    function removeFromCart(productId) {
+      const itemIndex = cart.findIndex((item) => item.id === productId);
+
+      if (itemIndex >= 0) {
+        cart.splice(itemIndex, 1);
+        renderCart();
+      }
+    }
+
+    function updateQuantity(productId, quantity) {
+      const item = cart.find((cartItem) => cartItem.id === productId);
+
+      if (!item) {
+        return;
+      }
+
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        return;
+      }
+
+      item.quantity = quantity;
+      renderCart();
+    }
+
+    productForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+
+      const formData = new FormData(productForm);
+      const product = {
+        id: formData.get('id').trim(),
+        name: formData.get('name').trim(),
+        price: Number(formData.get('price')),
+        quantity: Number(formData.get('quantity')),
+      };
+
+      if (
+        !product.id ||
+        !product.name ||
+        !Number.isFinite(product.price) ||
+        !Number.isInteger(product.quantity) ||
+        product.price < 0 ||
+        product.quantity < 1
+      ) {
+        setMessage('กรุณากรอกข้อมูลสินค้าให้ถูกต้อง');
+        return;
+      }
+
+      const wasMerged = addOrMergeCart(product);
+      productForm.reset();
+      document.getElementById('product-quantity').value = '1';
+      setMessage(
+        wasMerged
+          ? `เพิ่มจำนวนสินค้า ${product.id} ในตะกร้าแล้ว`
+          : `เพิ่มสินค้า ${product.name} ลงตะกร้าแล้ว`
+      );
+    });
+
+    cartContent.addEventListener('click', (event) => {
+      const productId = event.target.dataset.removeId;
+
+      if (productId) {
+        removeFromCart(productId);
+        setMessage(`ลบสินค้า ${productId} ออกจากตะกร้าแล้ว`);
+      }
+    });
+
+    cartContent.addEventListener('change', (event) => {
+      if (!event.target.matches('.quantity-input')) {
+        return;
+      }
+
+      const quantity = Number(event.target.value);
+      const productId = event.target.dataset.id;
+      const existingItem = cart.find((item) => item.id === productId);
+
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        event.target.value = String(existingItem ? existingItem.quantity : 1);
+        setMessage('จำนวนสินค้าต้องมากกว่าหรือเท่ากับ 1');
+        return;
+      }
+
+      updateQuantity(productId, quantity);
+      setMessage(`อัปเดตจำนวนสินค้า ${productId} แล้ว`);
+    });
+
+    renderCart();
+  </script>
+</body>
+</html>
