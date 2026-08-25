@@ -345,11 +345,11 @@
         return;
       }
 
-      const productExists = addToCart(product);
+      const isDuplicateProduct = addToCart(product);
       productForm.reset();
       document.getElementById('product-quantity').value = '1';
       setMessage(
-        productExists
+        isDuplicateProduct
           ? `เพิ่มจำนวนสินค้า ${product.id} ในตะกร้าแล้ว`
           : `เพิ่มสินค้า ${product.name} ลงตะกร้าแล้ว`
       );
@@ -371,10 +371,10 @@
 
       const quantity = Number(event.target.value);
       const productId = event.target.dataset.id;
+      const existingItem = cart.find((item) => item.id === productId);
 
       if (!Number.isInteger(quantity) || quantity < 1) {
-        event.target.value = '1';
-        updateQuantity(productId, 1);
+        event.target.value = String(existingItem ? existingItem.quantity : 1);
         setMessage('จำนวนสินค้าต้องมากกว่าหรือเท่ากับ 1');
         return;
       }
